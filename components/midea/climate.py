@@ -307,9 +307,10 @@ async def to_code(config):
     # MideaUART library requires WiFi (WiFi auto-enables Network via dependency mapping)
     if CORE.is_esp32:
         cg.add_library("WiFi", None)
-    # Upstream protocol library (MIT), pulled from GitHub at build time.
+    # Protocol library (MIT). Uses the local-test branch of the SeveranExp fork, which carries the
+    # group 1/2/5 diagnostic queries, purifier (ionizer) control and filter-alert APIs this component needs.
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://github.com/dudanov/MideaUART.git",
+        repository="https://github.com/SeveranExp/MideaUART.git#local-test",
     )
