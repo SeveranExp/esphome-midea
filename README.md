@@ -49,6 +49,43 @@ while the AC is powered on, runtime hours accumulate (persisted to flash, surviv
 8 h/day, configurable on the climate). Press the `filter_reset` button after cleaning or replacing
 the filter to start over.
 
+## Notable improvements in this fork
+
+Beyond the stock `midea` platform, the sample config shows several practical additions:
+
+### RGB status LED (WS2812 on GPIO05)
+
+A single addressable LED wired to **GPIO05** shows the AC mode as a color at a glance:
+cool = blue, heat = red, dry = green, fan-only = grey, heat/cool (auto) = magenta, and
+**off when the AC is off**. While the **ionizer** is running the LED switches to a slow
+pulse *in the same mode color*; when the ionizer turns off it returns to the solid mode
+color. Benefit: the AC's operating state is visible from across the room without opening
+Home Assistant.
+
+### Follow Me over IR (hardware mod)
+
+`midea_ac.follow_me` normally needs the remote's IR blaster. On a dongle setup you can
+solder a wire from the dongle's **IO13 pin (GPIO13 in ESPHome)** to the **IR receiver
+OUT pad ("Rec 1 OUT") on the AC's display board** (SLWF-01Pro-v2 dongle; verify the pad
+on your board revision before soldering), and set `remote_transmitter: carrier_duty_percent: 100%`
+(100% for a direct connection to the TSOP receiver output, 50% for a bare IR LED).
+The sample wraps it in a watchdog script that pauses Follow Me if the room temperature
+stops updating for 15 min, so a dead sensor can't keep stale values flowing to the AC.
+Note: this logic is intentionally conservative and a bit involved, see the sample YAML.
+Benefit: the AC regulates using the temperature at the room sensor instead of its own
+internal (often wall-mounted) sensor.
+
+### Display switch masking
+
+Some units report the LED screen as ON while the AC is off (it is physically off). The
+sample uses a template switch that masks that firmware bug: it reports OFF whenever the
+climate mode is OFF and only sends `display_toggle` while the AC is running.
+
+### Local filter tracking
+
+See [Local filter tracking](#local-filter-tracking) above: runtime-based `filter_alert`
+plus the `filter_reset` button.
+
 ### `midea_ac.*` actions
 
 `power_on` · `power_off` · `power_toggle` · `beeper_on` · `beeper_off` ·
