@@ -1,6 +1,3 @@
-import os
-from pathlib import Path
-
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import climate, remote_base, remote_transmitter, sensor, uart
@@ -310,18 +307,9 @@ async def to_code(config):
     # MideaUART library requires WiFi (WiFi auto-enables Network via dependency mapping)
     if CORE.is_esp32:
         cg.add_library("WiFi", None)
-    # Local MideaUART, located in ../MideaUART next to this component (needs its .git folder).
-    # ESPHome derives the component name from the URL path, so a deep local path is rejected.
-    # Use a short virtual URL and let git map it to the local repository.
-    mideauart_path = (Path(__file__).resolve().parent.parent / "MideaUART").as_posix()
-    idx = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
-    os.environ[f"GIT_CONFIG_KEY_{idx}"] = f"url.file://{mideauart_path}.insteadOf"
-    os.environ[f"GIT_CONFIG_VALUE_{idx}"] = (
-        "https://mideauart.local/ionizer/MideaUART.git"
-    )
-    os.environ["GIT_CONFIG_COUNT"] = str(idx + 1)
+    # Upstream protocol library (MIT), pulled from GitHub at build time.
     cg.add_library(
         name="MideaUART",
         version=None,
-        repository="https://mideauart.local/ionizer/MideaUART.git#local-test",
+        repository="https://github.com/dudanov/MideaUART.git",
     )
