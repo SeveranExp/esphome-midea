@@ -20,7 +20,7 @@ api:
 
 ota:
   - platform: esphome
-    password: !secret ota_password
+    encryption: # encrypted OTA, inherits the api: encryption key (ESPHome 2026.9+)
 
 wifi:
   ssid: !secret wifi_ssid
@@ -45,14 +45,14 @@ climate:
     name: "Living Room AC"
     autoconf: true
     beeper: true
-    period: 1s
+    period: 3s # ESP-12E is underpowered, poll the AC less often
     timeout: 2s
     num_attempts: 3
 
 switch:
   - platform: midea
     purifier:
-      name: "Purifier"
+      name: "Ionizer"
 
 binary_sensor:
   - platform: midea
