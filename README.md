@@ -62,22 +62,19 @@ the filter to start over.
 esphome:
   name: midea-ac
 
-esp32:
-  board: esp32dev
-  framework:
-    type: esp-idf
+esp8266:                  # Arduino framework only (ESP8266 or ESP32 Arduino)
+  board: esp12e
 
 external_components:
   - source: github://SeveranExp/esphome-midea
+    refresh: always
     components: [midea]
 
 uart:
   id: ac_uart
   baud_rate: 9600
-  tx_pin: GPIO17
-  rx_pin: GPIO16
-  stop_bits: 1
-  parity: NONE
+  tx_pin: GPIO12
+  rx_pin: GPIO14
 
 climate:
   - platform: midea
@@ -85,12 +82,13 @@ climate:
     name: "Living Room AC"
     autoconf: true        # discover capabilities automatically
     beeper: true
-    period: 1s
+    period: 5s
+    filter_alert_hours: 720  # local filter tracking, ~3 months at 8 h/day
 
 switch:
   - platform: midea
     purifier:
-      name: "Purifier"
+      name: "Ionizer"
 
 binary_sensor:
   - platform: midea
@@ -112,7 +110,8 @@ sensor:
     # ... see sample-midea-ac-configuration.yaml for the full list
 ```
 
-Flash, and the node starts talking to the AC immediately. Full working example:
+Flash, and the node starts talking to the AC immediately. Full working example (ESP-12E,
+mode-color RGB LED, ionizer pulse, Follow Me over IR with watchdog, masked display switch):
 [`sample-midea-ac-configuration.yaml`](sample-midea-ac-configuration.yaml).
 
 ---
