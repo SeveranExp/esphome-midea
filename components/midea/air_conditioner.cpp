@@ -93,7 +93,7 @@ void AirConditioner::on_status_change() {
 void AirConditioner::setup() {
   ApplianceBase::setup();
   // Local filter tracking: restore accumulated runtime from flash so reboots and OTAs do not reset it.
-  this->pref_runtime_ = global_pref.make_preference<uint32_t>(0x6D1EAF17u);
+  this->pref_runtime_ = global_preferences->make_preference<uint32_t>(0x6D1EAF17u);
   this->pref_runtime_.load(&this->saved_runtime_s_);
   this->filter_runtime_ms_ = static_cast<uint64_t>(this->saved_runtime_s_) * 1000;
   this->last_filter_tick_ms_ = millis();

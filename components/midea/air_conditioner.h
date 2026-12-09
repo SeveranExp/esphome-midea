@@ -112,7 +112,7 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   uint32_t last_filter_tick_ms_{0};
   uint32_t saved_runtime_s_{0};
   bool filter_alert_active_{false};
-  preferences::PreferenceObject pref_runtime_;
+  ESPPreferenceObject pref_runtime_;
   FilterResetButton *filter_reset_button_{nullptr};
   uint32_t group_interval_ms_{60000};
   uint32_t group_round_{0};
