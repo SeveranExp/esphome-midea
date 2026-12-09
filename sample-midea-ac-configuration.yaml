@@ -48,6 +48,9 @@ climate:
     period: 3s # ESP-12E is underpowered, poll the AC less often
     timeout: 2s
     num_attempts: 3
+    # Local filter tracking: filter_alert fires after this many hours of AC runtime
+    # (720 h ~ 3 months at 8 h/day). Press the "Reset Filter Timer" button after cleaning/replacing.
+    filter_alert_hours: 720
 
 switch:
   - platform: midea
@@ -57,6 +60,7 @@ switch:
 binary_sensor:
   - platform: midea
     midea_id: ac
+    # Locally tracked: turns on after filter_alert_hours of runtime, or if the AC itself reports an alert.
     filter_alert:
       name: "Filter Alert"
     display:
@@ -85,7 +89,14 @@ sensor:
       name: "Target Indoor Fan Speed"
     indoor_fan_speed:
       name: "Indoor Fan Speed"
-    outdoor_fan_speed:
-      name: "Outdoor Fan Speed"
+    # not all ODUs expose the fan speed, so this may not produce any values.
+    # outdoor_fan_speed:
+    #   name: "Outdoor Fan Speed"
     indoor_humidity:
       name: "Indoor Humidity"
+
+button:
+  - platform: midea
+    midea_id: ac
+    filter_reset:
+      name: "Reset Filter Timer"

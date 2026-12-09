@@ -1,9 +1,12 @@
 #ifdef USE_ARDUINO
 
+#include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include "esphome/core/preferences.h"
 #include "air_conditioner.h"
 #include "ac_adapter.h"
+#include "filter_reset_button.h"
 #include <cmath>
 #include <cstdint>
 
@@ -82,16 +85,66 @@ void AirConditioner::on_status_change() {
   if (!this->base_.getPowerState() && this->group_failures_[0] < 3)
     this->clear_compressor_sensors_();
 #ifdef USE_BINARY_SENSOR
-  set_binary_sensor(this->filter_alert_sensor_, this->base_.getFilterAlert());
+  this->publish_filter_alert_();
   set_binary_sensor(this->display_sensor_, this->base_.getLight() != dudanov::midea::ac::DISPLAY_OFF);
 #endif
 }
 
 void AirConditioner::setup() {
   ApplianceBase::setup();
+  // Local filter tracking: restore accumulated runtime from flash so reboots and OTAs do not reset it.
+  this->pref_runtime_ = global_pref.make_preference<uint32_t>(0x6D1EAF17u);
+  this->pref_runtime_.load(&this->saved_runtime_s_);
+  this->filter_runtime_ms_ = static_cast<uint64_t>(this->saved_runtime_s_) * 1000;
+  this->last_filter_tick_ms_ = millis();
+  this->filter_alert_active_ = this->saved_runtime_s_ >= this->filter_alert_hours_ * 3600ull;
   if (!this->has_group1_sensors_() && !this->has_group2_sensors_() && !this->has_group5_sensors_())
     return;
   this->set_interval("midea_groups", this->group_interval_ms_, [this]() { this->poll_groups_(); });
+}
+
+void AirConditioner::loop() {
+  ApplianceBase::loop();
+  this->track_filter_runtime_();
+}
+
+// Counts runtime while the AC is powered on and raises the local filter alert once filter_alert_hours_
+// of runtime have accumulated. Persisted to flash every 10 minutes of runtime.
+void AirConditioner::track_filter_runtime_() {
+  const uint32_t now = millis();
+  const uint32_t delta = now - this->last_filter_tick_ms_;
+  this->last_filter_tick_ms_ = now;
+  if (this->base_.getPowerState())
+    this->filter_runtime_ms_ += delta;
+  const uint32_t runtime_s = static_cast<uint32_t>(this->filter_runtime_ms_ / 1000);
+  if (runtime_s - this->saved_runtime_s_ >= 600) {
+    this->saved_runtime_s_ = runtime_s;
+    this->pref_runtime_.save(&this->saved_runtime_s_);
+  }
+  const bool alert = runtime_s >= this->filter_alert_hours_ * 3600ull;
+  if (alert != this->filter_alert_active_) {
+    this->filter_alert_active_ = alert;
+    ESP_LOGI(Constants::TAG, "Filter runtime %" PRIu32 "h reached the %" PRIu32 "h limit: alert %s", runtime_s / 3600,
+             this->filter_alert_hours_, alert ? "ON" : "OFF");
+    this->publish_filter_alert_();
+  }
+}
+
+void AirConditioner::publish_filter_alert_() {
+#ifdef USE_BINARY_SENSOR
+  set_binary_sensor(this->filter_alert_sensor_, this->base_.getFilterAlert() || this->filter_alert_active_);
+#endif
+}
+
+void AirConditioner::reset_filter_timer() {
+  this->filter_runtime_ms_ = 0;
+  this->saved_runtime_s_ = 0;
+  this->pref_runtime_.save(&this->saved_runtime_s_);
+  if (this->filter_alert_active_) {
+    this->filter_alert_active_ = false;
+    this->publish_filter_alert_();
+  }
+  ESP_LOGI(Constants::TAG, "Filter runtime timer reset");
 }
 
 bool AirConditioner::has_group1_sensors_() const {
@@ -275,6 +328,8 @@ void AirConditioner::dump_config() {
 #ifdef USE_REMOTE_TRANSMITTER
   ESP_LOGCONFIG(Constants::TAG, "  [x] Using RemoteTransmitter");
 #endif
+  ESP_LOGCONFIG(Constants::TAG, "  [x] Filter alert after %" PRIu32 " h of runtime (locally tracked)",
+                this->filter_alert_hours_);
   if (this->base_.getAutoconfStatus() == dudanov::midea::AUTOCONF_OK) {
     this->base_.getCapabilities().dump();
   } else if (this->base_.getAutoconfStatus() == dudanov::midea::AUTOCONF_ERROR) {

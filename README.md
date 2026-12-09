@@ -36,9 +36,18 @@ library and the ESPHome core `midea` climate platform.
 | Platform | Entities | Notes |
 |---|---|---|
 | `climate` | The AC itself | modes, presets, swing, custom fan modes/presets, `autoconf`, beeper, Fahrenheit, follow-me |
-| `switch` | `purifier` | dehumidifier/purifier function on supported units |
-| `binary_sensor` | `filter_alert`, `display`, `defrost` | appliance status flags reported by the indoor unit |
+| `switch` | `purifier` | dehumidifier/purifier (ionizer) function on supported units |
+| `binary_sensor` | `filter_alert`, `display`, `defrost` | `filter_alert` = AC-reported flag **or** local runtime tracking (see below); the rest are appliance status flags |
+| `button` | `filter_reset` | resets the local filter runtime timer (press after cleaning/replacing the filter) |
 | `sensor` | 11 diagnostic sensors | compressor frequency/target/current/voltage, indoor & outdoor coil temps, discharge pipe temp, indoor/outdoor fan speeds, target fan speed, indoor humidity |
+
+### Local filter tracking
+
+Most Midea indoor units do **not** report a real filter state, so this component tracks it locally:
+while the AC is powered on, runtime hours accumulate (persisted to flash, survives reboots/OTAs) and
+`filter_alert` turns on once `filter_alert_hours` is reached (default **720 h**, roughly 3 months at
+8 h/day, configurable on the climate). Press the `filter_reset` button after cleaning or replacing
+the filter to start over.
 
 ### `midea_ac.*` actions
 

@@ -35,6 +35,8 @@ from esphome.const import (
 )
 from esphome.core import CORE, coroutine
 
+from . import CONF_FILTER_ALERT_HOURS
+
 CODEOWNERS = ["@dudanov"]
 DEPENDENCIES = ["climate", "uart"]
 AUTO_LOAD = ["sensor"]
@@ -120,6 +122,9 @@ CONFIG_SCHEMA = cv.All(
             ),
             cv.Optional(CONF_BEEPER, default=False): cv.boolean,
             cv.Optional(CONF_AUTOCONF, default=True): cv.boolean,
+            # Local filter tracking: fire filter_alert after this many hours of AC runtime.
+            # Default 720 h = ~3 months at 8 h/day. The AC itself rarely reports filter state.
+            cv.Optional(CONF_FILTER_ALERT_HOURS, default=720): cv.int_range(min=1, max=87600),
             cv.Optional(CONF_SUPPORTED_MODES): cv.ensure_list(validate_modes),
             cv.Optional(CONF_SUPPORTED_SWING_MODES): cv.ensure_list(
                 validate_swing_modes
@@ -282,6 +287,7 @@ async def to_code(config):
         cg.add(var.set_transmitter(transmitter_))
     cg.add(var.set_beeper_feedback(config[CONF_BEEPER]))
     cg.add(var.set_autoconf(config[CONF_AUTOCONF]))
+    cg.add(var.set_filter_alert_hours(config[CONF_FILTER_ALERT_HOURS]))
     if CONF_SUPPORTED_MODES in config:
         cg.add(var.set_supported_modes(config[CONF_SUPPORTED_MODES]))
     if CONF_SUPPORTED_SWING_MODES in config:

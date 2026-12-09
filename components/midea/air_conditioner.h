@@ -6,6 +6,7 @@
 #include <Appliance/AirConditioner/AirConditioner.h>
 
 #include "appliance_base.h"
+#include "esphome/core/preferences.h"
 #include "esphome/components/sensor/sensor.h"
 #include "purifier_switch.h"
 #ifdef USE_BINARY_SENSOR
@@ -24,6 +25,8 @@ using climate::ClimateFanMode;
 using climate::ClimateModeMask;
 using climate::ClimateSwingModeMask;
 using climate::ClimatePresetMask;
+
+class FilterResetButton;
 
 class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditioner>, public climate::Climate {
  public:
@@ -67,6 +70,11 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   void do_swing_step();
   void do_beeper_on() { this->set_beeper_feedback(true); }
   void do_beeper_off() { this->set_beeper_feedback(false); }
+  // Local filter tracking: alert after this many hours of AC runtime (default 720 h ~ 3 months at 8 h/day).
+  void set_filter_alert_hours(uint32_t hours) { this->filter_alert_hours_ = hours; }
+  void set_filter_reset_button(FilterResetButton *button) { this->filter_reset_button_ = button; }
+  void reset_filter_timer();
+  void loop() override;
   void do_power_on() { this->base_.setPowerState(true); }
   void do_power_off() { this->base_.setPowerState(false); }
   void do_power_toggle() { this->base_.setPowerState(this->mode == ClimateMode::CLIMATE_MODE_OFF); }
@@ -97,6 +105,15 @@ class AirConditioner final : public ApplianceBase<dudanov::midea::ac::AirConditi
   void clear_compressor_sensors_();
   void on_group_failure_(uint8_t group);
   void invalidate_group_(uint8_t group);
+  void track_filter_runtime_();
+  void publish_filter_alert_();
+  uint32_t filter_alert_hours_{720};
+  uint64_t filter_runtime_ms_{0};
+  uint32_t last_filter_tick_ms_{0};
+  uint32_t saved_runtime_s_{0};
+  bool filter_alert_active_{false};
+  preferences::PreferenceObject pref_runtime_;
+  FilterResetButton *filter_reset_button_{nullptr};
   uint32_t group_interval_ms_{60000};
   uint32_t group_round_{0};
   uint8_t group_failures_[3]{};  // consecutive failures of groups 1, 2 and 5
