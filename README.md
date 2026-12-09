@@ -1,1 +1,131 @@
-# esphome-midea
+# Midea UART Climate for ESPHome
+
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11%2B-3f7fbf?logo=esphome)](https://esphome.io)
+[![ESP-IDF](https://img.shields.io/badge/framework-ESP--IDF%20%2F%20Arduino-c04a8a?logo=espressif)](https://docs.espressif.com/projects/esp-idf/)
+[![Midea](https://img.shields.io/badge/appliance-Midea%20UART%20dongle-00a0e9)](https://midea.com)
+[![UART](https://img.shields.io/badge/link-UART%209600%208N1-555)](https://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter)
+[![License](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
+
+A standalone **ESPHome external component** that speaks native Midea protocol over UART.
+Drop it into any ESPHome node and it overrides the built-in `midea` component with an
+enhanced driver: dehumidifier/purifier switch, appliance status binary sensors, deep
+diagnostic sensors, and the full set of `midea_ac.*` automations.
+
+Built on the battle-tested [MideaUART](https://github.com/dudanov/MideaUART) protocol
+library and the ESPHome core `midea` climate platform.
+
+---
+
+## Hardware topology
+
+```
+ ┌────────────┐   UART 9600 8N1   ┌──────────────────┐   proprietary   ┌─────────────┐
+ │   ESP32    │  ◄──────────────► │  Midea dongle    │  ◄────────────► │  Midea AC   │
+ │  (ESPHome) │   TX/RX + 5V/GND  │ IoT Uni Dongle   │    2-pin bus    │  (indoor    │
+ └────────────┘                   │ SLWF-01pro etc.  │                 │   unit)     │
+                                  └──────────────────┘                 └─────────────┘
+```
+
+> ⚡ The dongle bus runs at **5 V logic**. Level-shift the ESP32's 3.3 V TX line
+> (a simple divider or a 3.3→5 V shifter) and tie grounds together.
+
+---
+
+## What's in this component
+
+| Platform | Entities | Notes |
+|---|---|---|
+| `climate` | The AC itself | modes, presets, swing, custom fan modes/presets, `autoconf`, beeper, Fahrenheit, follow-me |
+| `switch` | `purifier` | dehumidifier/purifier function on supported units |
+| `binary_sensor` | `filter_alert`, `display`, `defrost` | appliance status flags reported by the indoor unit |
+| `sensor` | 11 diagnostic sensors | compressor frequency/target/current/voltage, indoor & outdoor coil temps, discharge pipe temp, indoor/outdoor fan speeds, target fan speed, indoor humidity |
+
+### `midea_ac.*` actions
+
+`power_on` · `power_off` · `power_toggle` · `beeper_on` · `beeper_off` ·
+`display_toggle` · `swing_step` · `follow_me` — usable in any ESPHome automation.
+
+---
+
+## Quick start
+
+```yaml
+esphome:
+  name: midea-ac
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://SeveranExp/esphome-midea
+    components: [midea]
+
+uart:
+  id: ac_uart
+  baud_rate: 9600
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  stop_bits: 1
+  parity: NONE
+
+climate:
+  - platform: midea
+    id: ac
+    name: "Living Room AC"
+    autoconf: true        # discover capabilities automatically
+    beeper: true
+    period: 1s
+
+switch:
+  - platform: midea
+    purifier:
+      name: "Purifier"
+
+binary_sensor:
+  - platform: midea
+    midea_id: ac
+    filter_alert:
+      name: "Filter Alert"
+    display:
+      name: "Display"
+    defrost:
+      name: "Defrost"
+
+sensor:
+  - platform: midea
+    midea_id: ac
+    compressor_frequency:
+      name: "Compressor Frequency"
+    indoor_coil_temperature:
+      name: "Indoor Coil Temperature"
+    # ... see sample-midea-ac-configuration.yaml for the full list
+```
+
+Flash, and the node starts talking to the AC immediately. Full working example:
+[`sample-midea-ac-configuration.yaml`](sample-midea-ac-configuration.yaml).
+
+---
+
+## Protocol cheat sheet
+
+| Parameter | Value |
+|---|---|
+| Baud rate | **9600** |
+| Frame | **8 data bits, no parity, 1 stop bit (8N1)** |
+| Logic level | **5 V** on the dongle bus |
+| Poll period | `period:` (default `1s`), `timeout:` default `2s`, `num_attempts:` default `3` |
+| Autoconf | `autoconf: true` probes supported modes/presets/swing at boot |
+
+---
+
+## Credits
+
+- Protocol library: [dudanov/MideaUART](https://github.com/dudanov/MideaUART) (MIT)
+- Climate platform: ESPHome core `midea` component (GPL-3.0), © ESPHome contributors
+- This packaging & extensions: Pedro Liberal ([@SeveranExp](https://github.com/SeveranExp))
+
+## License
+
+GPL-3.0, inherited from ESPHome core. See [LICENSE](LICENSE).
